@@ -24,8 +24,8 @@ to monkey patch as we first need to apply the style using ``plt.style.use``,
 then create a figure (using either ``plt.figure`` or ``plt.Figure`` or
 ``plt.subplots``), and _then_ get from this figure the axes to style the ticks.
 """
+
 import matplotlib.pyplot as plt
-import matplotlib.axes
 from os.path import join, dirname, realpath
 
 STYLE_DIR = realpath(join(dirname(__file__), "styles"))
@@ -38,6 +38,7 @@ __all__ = ["mpl_style"]
 
 original_subplots = plt.subplots
 original_figure = plt.figure
+
 
 def mpl_style(dark: bool = True, minor_ticks: bool = True):
     """Some of the tick properties cannot be set using ``plt.style.use``.
@@ -66,54 +67,8 @@ def mpl_style(dark: bool = True, minor_ticks: bool = True):
         join(STYLE_DIR, style)
         for style in [COMMON_STYLE, DARK_STYLE if dark else LIGHT_STYLE]
     )
-    color = "FFFFFF" if dark else "000000"
-    if minor_ticks:
-        plt.subplots = _monkey_patch_subplot(color, original_subplots)
-        plt.figure = _monkey_patch_figure(color, original_figure)
-    else:
-        plt.subplots = original_subplots
-        plt.figure = original_figure
-
-
-def _style_ticks(axis, color):
-    """ Enable minor ticks, and color major + minor ticks"""
-    axis.minorticks_on()
-    ticks = (
-        axis.get_xticklines()
-        + axis.xaxis.get_minorticklines()
-        + axis.get_yticklines()
-        + axis.yaxis.get_minorticklines()
-    )
-
-    for tick in ticks:
-        tick.set_color("#" + color + "3D")
-
-
-def _monkey_patch_figure(color, figure):
-    """ Style a figure's current axis tick marks, just after the figure is
-    created. """
-
-    def _patch(*args, **kwargs):
-        fig = figure(*args, **kwargs)
-        _style_ticks(fig.gca(), color)
-        return fig
-
-    return _patch
-
-
-def _monkey_patch_subplot(color, subplot):
-    """ Style all axes of a figure containing subplots, just after the
-    figure is created. """
-
-    def _patch(*args, **kwargs):
-        fig, axes = subplot(*args, **kwargs)
-        axes_list = [axes] if isinstance(axes, matplotlib.axes.Axes) else axes
-        for ax in axes_list:
-            if isinstance(ax, matplotlib.axes.Axes):
-                _style_ticks(ax, color)
-            else:
-                for each in ax:
-                    _style_ticks(each, color)
-        return fig, axes
-
-    return _patch
+    rc_updates = {
+        "xtick.minor.visible": bool(minor_ticks),
+        "ytick.minor.visible": bool(minor_ticks),
+    }
+    plt.rcParams.update(rc_updates)
